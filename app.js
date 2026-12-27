@@ -2,6 +2,23 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
+  function toggleVGAuthMode(){
+    authMode = authMode === "login" ? "signup" : "login";
+    $("#authTitle").textContent = authMode === "login" ? "Iniciar sesión" : "Crear cuenta";
+    $("#authSubmit").textContent = authMode === "login" ? "Entrar" : "Registrarme";
+    $("#usernameLabel").classList.toggle("hidden", authMode !== "signup");
+    $("#authSwitchText").textContent = authMode === "login" ? "¿No tienes cuenta?" : "¿Ya tienes cuenta?";
+    $("#authSwitch").textContent = authMode === "login" ? "Crear cuenta" : "Iniciar sesión";
+    $("#authPassword").autocomplete = authMode === "login" ? "current-password" : "new-password";
+  }
+  // Captura el clic desde el inicio, aunque otra parte de la inicialización falle.
+  document.addEventListener("click", (event) => {
+    const switchButton = event.target.closest("#authSwitch");
+    if (!switchButton) return;
+    event.preventDefault();
+    toggleVGAuthMode();
+  }, true);
+
   const cfg = window.VG_CONFIG || {};
   const configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
     cfg.SUPABASE_URL.startsWith("https://") && !cfg.SUPABASE_URL.includes("PEGA_AQUI"));
@@ -91,7 +108,7 @@
   async function loadFollowing(){await renderFeed("#followingFeed","following");}
   async function loadOwnProfile(){
     const h=$("#profileHeader"), grid=$("#profileVideos");
-    if(!user){h.innerHTML='<div class="profile-summary"><div class="avatar">VG</div><div><h2>Tu perfil</h2><p>Inicia sesión para crear tu perfil y publicar.</p><button class="primary" onclick="document.querySelector(\\'#authDialog\\').showModal()">Entrar</button></div></div>';grid.innerHTML="";return;}
+    if(!user){h.innerHTML='<div class="profile-summary"><div class="avatar">VG</div><div><h2>Tu perfil</h2><p>Inicia sesión para crear tu perfil y publicar.</p><button class="primary" id="profileLoginBtn">Entrar</button></div></div>';h.querySelector("#profileLoginBtn").addEventListener("click",()=>showDialog("authDialog"));grid.innerHTML="";return;}
     const p=profile||{};
     h.innerHTML=`<div class="profile-summary"><div class="avatar">${initials(p.username||"VG")}</div><div><h2>@${escapeHtml(p.username||"usuario")}</h2><p>${escapeHtml(p.bio||"Sin descripción todavía.")}</p><button class="secondary" id="editProfile">Editar perfil</button></div></div>`;
     $("#editProfile").onclick=editProfile;
@@ -206,7 +223,7 @@
       if(b.dataset.action==="report")reportVideo(id);
       if(b.dataset.action==="share"){const url=location.href.split("#")[0]+"#video-"+id;navigator.clipboard?.writeText(url).then(()=>toast("Enlace copiado.")).catch(()=>toast(url));}
     });
-    $("#authSwitch").onclick=()=>{authMode=authMode==="login"?"signup":"login";$("#authTitle").textContent=authMode==="login"?"Iniciar sesión":"Crear cuenta";$("#authSubmit").textContent=authMode==="login"?"Entrar":"Registrarme";$("#usernameLabel").classList.toggle("hidden",authMode!=="signup");$("#authSwitchText").textContent=authMode==="login"?"¿No tienes cuenta?":"¿Ya tienes cuenta?";$("#authSwitch").textContent=authMode==="login"?"Crear cuenta":"Iniciar sesión";$("#authPassword").autocomplete=authMode==="login"?"current-password":"new-password";};
+    // El cambio de modo se maneja mediante el listener delegado instalado al iniciar.
     $("#authForm").addEventListener("submit",async e=>{
       e.preventDefault();if(!sb){toast("Primero configura Supabase en config.js.");return;}
       const email=$("#authEmail").value.trim(),password=$("#authPassword").value,username=$("#authUsername").value.trim().toLowerCase();

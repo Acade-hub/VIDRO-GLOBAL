@@ -17,8 +17,7 @@
       <div class="top-actions">
         <label class="searchbox"><span>⌕</span><input id="searchInput" type="search" placeholder="Buscar videos o usuarios" aria-label="Buscar"></label>
         <button id="installBtn" class="icon-btn hidden" title="Instalar aplicación">⇩</button>
-        <button id="authBtn" class="primary small" type="button" onclick="document.getElementById('authDialog').showModal()">Entrar</button>
-        
+        <button id="authBtn" class="primary small">Entrar</button>
       </div>
     </header>
 
@@ -97,7 +96,7 @@
         <label id="usernameLabel" class="hidden">Nombre de usuario<input id="authUsername" maxlength="24" pattern="[A-Za-z0-9_]+" placeholder="usuario123"></label>
         <button class="primary" id="authSubmit">Entrar</button>
       </form>
-      <p class="form-switch"><span id="authSwitchText">¿No tienes cuenta?</span> <button id="authSwitch" class="text-btn">Crear cuenta</button></p>
+      <p class="form-switch"><span id="authSwitchText">¿No tienes cuenta?</span> <button id="authSwitch" class="text-btn" type="button">Crear cuenta</button></p>
       <p class="tiny muted">Al continuar aceptas las normas de comunidad y el tratamiento de datos descrito en la política de privacidad.</p>
     </div>
   </dialog>
