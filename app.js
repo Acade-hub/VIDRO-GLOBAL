@@ -29,7 +29,7 @@
     {id:"demo1",caption:"Bienvenidos a Video Global 🌎 Comparte tus ideas y descubre nuevas historias.",username:"video_global",likes_count:128,comments_count:12,video_url:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",demo:true},
     {id:"demo2",caption:"La creatividad conecta al mundo. ¿Qué te gustaría compartir?",username:"creadores",likes_count:86,comments_count:8,video_url:"https://www.w3schools.com/html/mov_bbb.mp4",demo:true}
   ];
-  const toast = (msg) => { const el=$("#toast"); el.textContent=msg; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),3200); };
+  const toast = (msg) => { const status=$("#authStatus"); if($("#authDialog")?.open && status){ status.textContent=msg; status.classList.remove("hidden"); return; } const el=$("#toast"); el.textContent=msg; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),5000); };
   const showDialog = (id) => $("#"+id).showModal();
   const closeDialog = (id) => $("#"+id).close();
   const escapeHtml = (v="") => String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -239,15 +239,15 @@
     $("#authForm").addEventListener("submit",async e=>{
       e.preventDefault();if(!sb){toast("Primero configura Supabase en config.js.");return;}
       const email=$("#authEmail").value.trim(),password=$("#authPassword").value,username=$("#authUsername").value.trim().toLowerCase();
-      const btn=$("#authSubmit");btn.disabled=true;
+      const btn=$("#authSubmit");btn.disabled=true;$("#authStatus").textContent="Procesando…";$("#authStatus").classList.remove("hidden");
       try{
         if(authMode==="signup"){
           if(!/^[a-z0-9_]{3,24}$/.test(username)){toast("El usuario debe tener 3-24 letras, números o _.");return;}
           const {data,error}=await sb.auth.signUp({email,password,options:{data:{username}}});if(error)throw error;
-          if(data.user){toast("Cuenta creada. Revisa tu correo si se solicita confirmación.");closeDialog("authDialog");}
+          if(data.user && data.session){closeDialog("authDialog");toast("¡Cuenta creada y sesión iniciada!");}else if(data.user){toast("Solicitud recibida. Revisa tu correo para confirmar la cuenta y luego inicia sesión.");return;}else{throw new Error("Supabase no devolvió un usuario. Revisa Authentication en Supabase.");}
         }else{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;closeDialog("authDialog");toast("Sesión iniciada.");}
         await refreshAuth();renderFeed();
-      }catch(err){toast(err.message||"Error de autenticación.");}
+      }catch(err){console.error("VIDEO GLOBAL AUTH:",err);toast(err.message||"Error de autenticación.");}
       finally{btn.disabled=false;}
     });
   }

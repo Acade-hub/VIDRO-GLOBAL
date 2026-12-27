@@ -91,6 +91,7 @@
     <form method="dialog" class="modal-close"><button aria-label="Cerrar">×</button></form>
     <div class="modal-content"><p class="eyebrow">BIENVENIDO A VIDEO GLOBAL</p><h2 id="authTitle">Iniciar sesión</h2>
       <form id="authForm" class="stack-form">
+        <p id="authStatus" class="auth-status hidden" role="status" aria-live="polite"></p>
         <label>Correo electrónico<input id="authEmail" type="email" autocomplete="email" required maxlength="254"></label>
         <label>Contraseña<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required></label>
         <label id="usernameLabel" class="hidden">Nombre de usuario<input id="authUsername" maxlength="24" pattern="[A-Za-z0-9_]+" placeholder="usuario123"></label>
