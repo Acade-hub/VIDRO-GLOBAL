@@ -5,5 +5,5 @@ window.VG_CONFIG = {
   SUPABASE_URL: "https://tfewbveprmmgfmjeyeea.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_thWKunnJ5_CIF_iRnMejfw_uK-fANdx",
   VIDEO_BUCKET: "videos",
-  MAX_VIDEO_MB: 100
+  MAX_VIDEO_MB: 50
 };

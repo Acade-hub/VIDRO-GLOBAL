@@ -65,13 +65,14 @@
     const liked=!!video.liked_by_me;
     return `<article class="video-card" data-video="${escapeHtml(video.id)}">
       <div class="video-stage"><video src="${escapeHtml(video.video_url)}" playsinline controls preload="metadata" loop></video>
-        <div class="video-caption"><b>@${escapeHtml(username)}</b><p>${escapeHtml(video.caption||"")}</p></div>
+        <div class="video-caption">${video.demo?'<small>VIDEO DE MUESTRA</small>':""}<b>@${escapeHtml(username)}</b><p>${escapeHtml(video.caption||"")}</p></div>
       </div>
       <div class="video-actions">
+        ${video.demo?'<span class="muted">Contenido de demostración</span>':`
         <button class="action like ${liked?"liked":""}" data-action="like" data-id="${escapeHtml(video.id)}">♥<small>${Number(video.likes_count||0)}</small></button>
-        <button class="action" data-action="comments" data-id="${escapeHtml(video.id)}">▤<small>${Number(video.comments_count||0)}</small></button>
+        <button class="action" data-action="comments" data-id="${escapeHtml(video.id)}">▤<small>${Number(video.comments_count||0)}</small></button>`}
         <button class="action" data-action="share" data-id="${escapeHtml(video.id)}">↗<small>Compartir</small></button>
-        <button class="action" data-action="report" data-id="${escapeHtml(video.id)}">⋯<small>Reportar</small></button>
+        ${video.demo?"":`<button class="action" data-action="report" data-id="${escapeHtml(video.id)}">⋯<small>Reportar</small></button>`}
       </div></article>`;
   }
   async function fetchVideos(mode="feed"){
@@ -85,7 +86,8 @@
       query=query.in("user_id",ids);
     }
     const {data,error}=await query;
-    if(error){console.error(error);toast("No se pudieron cargar los videos.");return [];}
+    if(error){console.error(error);toast("No se pudieron cargar las publicaciones. Mostramos videos de muestra.");return mode==="feed"?demoVideos:[];}
+    if(!data?.length) return mode==="feed"?demoVideos:[];
     let likedIds=[];
     if(user){const {data:likes}=await sb.from("likes").select("video_id").eq("user_id",user.id);likedIds=(likes||[]).map(x=>x.video_id);}
     return (data||[]).map(v=>({...v,username:v.profiles?.username,likes_count:v.likes?.[0]?.count||0,comments_count:v.comments?.[0]?.count||0,liked_by_me:likedIds.includes(v.id)}));
@@ -131,7 +133,8 @@
     if(!sb){el.innerHTML=demoVideos.map(v=>`<div class="discover-item"><video src="${v.video_url}" muted controls></video><p>${escapeHtml(v.caption)}</p></div>`).join("");return;}
     const {data,error}=await sb.from("videos").select("id,caption,video_url,profiles(username)").eq("visibility","public").order("created_at",{ascending:false}).limit(24);
     if(error){el.textContent="No se pudo cargar.";return;}
-    el.innerHTML=(data||[]).map(v=>`<div class="discover-item"><video src="${escapeHtml(v.video_url)}" muted controls playsinline></video><p>@${escapeHtml(v.profiles?.username||"creador")} · ${escapeHtml(v.caption||"")}</p></div>`).join("")||'<p class="muted">No hay resultados todavía.</p>';
+    const items=(data||[]).length?data:demoVideos;
+    el.innerHTML=items.map(v=>`<div class="discover-item">${v.demo?'<small>VIDEO DE MUESTRA</small>':""}<video src="${escapeHtml(v.video_url)}" muted controls playsinline></video><p>@${escapeHtml(v.profiles?.username||v.username||"creador")} · ${escapeHtml(v.caption||"")}</p></div>`).join("");
   }
   async function handleLike(id,btn){
     if(!requireAuth())return;
@@ -161,20 +164,29 @@
   async function uploadVideo(e){
     e.preventDefault();if(!requireAuth())return;
     const file=$("#videoFile").files[0];if(!file)return;
-    const max=(cfg.MAX_VIDEO_MB||100)*1024*1024;
-    if(file.size>max){toast(`El archivo supera ${cfg.MAX_VIDEO_MB||100} MB.`);return;}
-    if(!["video/mp4","video/webm","video/quicktime"].includes(file.type)){toast("Formato no permitido. Usa MP4, WebM o MOV.");return;}
+    const max=Math.min(Number(cfg.MAX_VIDEO_MB)||50,50)*1024*1024;
+    if(file.size>max){toast("El video supera 50 MB. Prueba con un archivo más pequeño.");return;}
+    const ext=(file.name.split(".").pop()||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    const types={mp4:"video/mp4",webm:"video/webm",mov:"video/quicktime"};
+    if(!types[ext] || (file.type && !file.type.startsWith("video/"))){toast("Formato no permitido. Selecciona un video MP4, WebM o MOV.");return;}
+    const contentType=types[ext];
     const btn=e.submitter;btn.disabled=true;btn.textContent="Subiendo…";
     try{
-      const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"");
+      if(!crypto.randomUUID) throw new Error("Actualiza el navegador para poder subir videos.");
       const path=`${user.id}/${crypto.randomUUID()}.${ext}`;
-      const {error:upErr}=await sb.storage.from(cfg.VIDEO_BUCKET||"videos").upload(path,file,{contentType:file.type,upsert:false});
+      const {error:upErr}=await sb.storage.from(cfg.VIDEO_BUCKET||"videos").upload(path,file,{contentType,upsert:false});
       if(upErr)throw upErr;
       const {data:urlData}=sb.storage.from(cfg.VIDEO_BUCKET||"videos").getPublicUrl(path);
       const {error:dbErr}=await sb.from("videos").insert({user_id:user.id,caption:$("#videoCaption").value.trim(),video_url:urlData.publicUrl,storage_path:path,comments_allowed:$("#commentsAllowed").checked,visibility:"public"});
       if(dbErr){await sb.storage.from(cfg.VIDEO_BUCKET||"videos").remove([path]);throw dbErr;}
       closeDialog("uploadDialog");$("#uploadForm").reset();toast("¡Video publicado!");switchView("feed");renderFeed();
-    }catch(err){console.error(err);toast(err.message||"No se pudo subir el video.");}
+    }catch(err){
+      console.error(err);
+      const message=String(err.message||"");
+      if(/bucket.*not found/i.test(message)) toast('Falta crear el bucket público "videos" en Supabase > Storage.');
+      else if(/row-level security|policy|permission denied|not authorized/i.test(message)) toast("Supabase bloqueó la subida: revisa las políticas Storage del archivo supabase.sql.");
+      else toast(message||"No se pudo subir el video. Revisa tu conexión e inténtalo otra vez.");
+    }
     finally{btn.disabled=false;btn.textContent="Publicar video";}
   }
   async function loadConversations(){
