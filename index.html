@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TokMax - Red Social</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#fff;overflow:hidden}
+#app{max-width:480px;margin:auto;height:100dvh;position:relative;background:#000}
+.top{position:absolute;top:0;left:0;right:0;z-index:20;display:flex;justify-content:center;gap:22px;padding:16px;background:linear-gradient(#000a,transparent)}
+.top b{opacity:.7;cursor:pointer}.top b.on{opacity:1;border-bottom:3px solid #fff;padding-bottom:4px}
+#feed{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.slide{height:100dvh;scroll-snap-align:start;position:relative;background:#111}
+.slide video{width:100%;height:100%;object-fit:cover}
+.info{position:absolute;left:14px;bottom:92px;right:86px;z-index:5;text-shadow:0 1px 6px #000}
+.info h3{font-size:19px;margin-bottom:6px}.info p{font-size:15px;line-height:1.35}
+.music{margin-top:8px;font-size:14px}
+.actions{position:absolute;right:10px;bottom:96px;z-index:6;display:flex;flex-direction:column;gap:18px;align-items:center}
+.act{text-align:center;cursor:pointer;font-size:12px;text-shadow:0 1px 5px #000}
+.act span{display:block;font-size:38px;line-height:1}
+.act.liked span{color:#fe2c55}
+.avatar{width:50px;height:50px;border-radius:50%;background:linear-gradient(45deg,#25f4ee,#fe2c55);display:grid;place-items:center;font-size:22px;font-weight:bold;border:2px solid #fff}
+.bottom{position:absolute;bottom:0;left:0;right:0;z-index:30;height:72px;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;align-items:center;font-size:11px}
+.bottom div{text-align:center;cursor:pointer;opacity:.85}.bottom i{display:block;font-style:normal;font-size:24px}
+.plus{width:52px;height:36px;border-radius:10px;background:linear-gradient(90deg,#25f4ee 0 33%,#fff 33% 66%,#fe2c55 66%);color:#000;font-size:28px!important;font-weight:bold;line-height:34px}
+.panel{position:absolute;inset:0;z-index:40;background:#000;overflow-y:auto;padding:20px 16px 96px;display:none}
+.panel.on{display:block}
+.panel h2{margin:8px 0 16px}
+input,textarea,select{width:100%;padding:14px;margin:7px 0;border-radius:10px;border:1px solid #333;background:#161616;color:#fff;font-size:16px}
+button{width:100%;padding:15px;margin:8px 0;border:0;border-radius:10px;background:#fe2c55;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+button.alt{background:#222}.card{background:#161616;border:1px solid #2a2a2a;border-radius:14px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.price{font-size:24px;font-weight:bold;color:#25f4ee}
+.tag{display:inline-block;background:#222;padding:9px 13px;border-radius:20px;margin:5px;cursor:pointer}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:50;background:#121212;border-radius:18px 18px 0 0;padding:18px;display:none;max-height:72dvh;overflow-y:auto}
+.sheet.on{display:block}
+.comment{padding:10px 0;border-bottom:1px solid #222}
+.heartPop{position:absolute;z-index:15;font-size:110px;color:#fe2c55;pointer-events:none;animation:pop .7s forwards}
+@keyframes pop{0%{transform:scale(.4);opacity:0}40%{transform:scale(1.2);opacity:1}100%{transform:scale(1) translateY(-70px);opacity:0}}
+.toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);z-index:99;background:#fff;color:#000;padding:11px 18px;border-radius:24px;font-weight:bold;display:none;white-space:nowrap}
+.ad{background:linear-gradient(160deg,#123,#502);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:30px}
+.ad h2{font-size:34px;margin:14px 0}
+</style></head><body>
+<div id="app">
+<div class="toast" id="toast"></div>
+<div class="top" id="topTabs"><b onclick="tab(this,'Siguiendo')">Siguiendo</b><b class="on" onclick="tab(this,'Para Ti')">Para Ti</b><b onclick="show('live')">LIVE</b></div>
+<div id="feed"></div>
+
+<section class="panel" id="discover"><h2>🔎 Descubrir</h2>
+<input id="search" placeholder="Buscar creadores, #hashtags..." oninput="renderFeed(this.value);show('feedView')">
+<div id="tags"></div><div id="creators"></div></section>
+
+<section class="panel" id="create"><h2>➕ Publicar video</h2>
+<input id="newUser" placeholder="Tu @usuario"><input id="newTitle" placeholder="Título / descripción">
+<input id="newTags" placeholder="#baile #ecuador #viral">
+<input id="newUrl" placeholder="Enlace directo .mp4 (opcional)">
+<select id="newCat"><option>Baile</option><option>Comedia</option><option>Cocina</option><option>Fútbol</option><option>Música</option></select>
+<button onclick="publish()">Publicar ahora</button>
+<p style="color:#aaa">Si no pegas enlace, se usa un video de ejemplo para probar.</p></section>
+
+<section class="panel" id="messages"><h2>💬 Mensajes</h2><div id="chats"></div>
+<input id="msgInput" placeholder="Escribe un mensaje..."><button onclick="sendMsg()">Enviar</button></section>
+
+<section class="panel" id="profile"><h2>👤 Mi Perfil</h2>
+<div style="text-align:center"><div class="avatar" style="width:92px;height:92px;font-size:40px;margin:auto" id="profAvatar">T</div>
+<h3 id="profName" style="margin:12px">@tokmax.ec</h3><p id="profBio" style="color:#ccc">Creando y ganando en TokMax 🇪🇨</p>
+<p style="margin:14px"><b>128</b> Siguiendo &nbsp; <b id="followers">45.2K</b> Seguidores &nbsp; <b id="totalLikes">0</b> Likes</p></div>
+<input id="editName" placeholder="Nuevo @usuario"><input id="editBio" placeholder="Nueva biografía">
+<button onclick="saveProfile()">Guardar perfil</button>
+<button class="alt" onclick="show('money')">🪙 Mi billetera y ganancias</button>
+<button class="alt" onclick="show('admin')">🔐 Panel Administrador</button>
+<h3 style="margin:18px 0">Mis videos / Guardados</h3><div id="myVideos"></div></section>
+
+<section class="panel" id="money"><h2>🪙 Dinero y Monedas</h2>
+<div class="card"><p>Tu saldo</p><p class="price"><span id="coins">0</span> monedas</p>
+<p>Ganancias de creador: <b id="earnings">$0.00</b></p></div>
+<h3>Comprar monedas</h3><div class="grid" id="packs"></div>
+<div class="card"><h3>Pago por transferencia</h3>
+<p style="margin:10px 0;line-height:1.5">Banco Guayaquil<br>Cuenta: <b>0019861282</b><br>Premium sin anuncios: <b>$3 / mes</b></p>
+<input id="voucher" placeholder="Número de comprobante / voucher">
+<select id="payType"><option>100 monedas - $1</option><option>550 monedas - $5</option><option>1200 monedas - $10</option><option>Premium - $3</option></select>
+<button onclick="pay()">Registrar pago</button>
+<p style="color:#aaa;font-size:13px">El administrador aprueba el pago y se acreditan las monedas.</p></div>
+<h3>🎁 Enviar regalos</h3><div class="grid" id="gifts"></div>
+<h3>🛍️ Tienda</h3><div id="shop"></div>
+<button class="alt" onclick="withdraw()">Solicitar retiro de ganancias</button></section>
+
+<section class="panel" id="live"><h2>🔴 LIVE</h2>
+<div class="card" style="text-align:center;padding:34px"><div style="font-size:70px">🎤</div>
+<h3>@tokmax.ec está en vivo</h3><p>👁️ <span id="viewers">1248</span> espectadores</p>
+<p id="liveChat" style="margin:16px;color:#ccc">¡Hola a todos! Manden regalos 🎁</p>
+<button onclick="gift('Rosa 🌹',1)">Enviar Rosa 🌹 (1 moneda)</button>
+<button class="alt" onclick="liveMsg()">Comentar en el LIVE</button></div></section>
+
+<section class="panel" id="admin"><h2>🔐 Administrador</h2>
+<div id="adminLogin"><input id="adminUser" placeholder="Usuario admin">
+<input id="adminPass" type="password" placeholder="Contraseña">
+<button onclick="adminLogin()">Entrar</button><p style="color:#888">Demo: admin / admin123 — cámbiala en el código antes de publicar.</p></div>
+<div id="adminPanel" style="display:none"><div class="card"><h3>Ingresos registrados</h3>
+<p class="price" id="adminIncome">$0</p><p id="adminStats"></p></div>
+<h3>Pagos pendientes</h3><div id="pending"></div>
+<h3>Editar anuncio patrocinado</h3><input id="adText" placeholder="Texto del anuncio">
+<button onclick="saveAd()">Guardar anuncio</button></div></section>
+
+<div class="sheet" id="comments"><h3>Comentarios <span style="float:right;cursor:pointer" onclick="closeSheet()">✕</span></h3>
+<div id="commentList"></div><input id="commentInput" placeholder="Añade un comentario...">
+<button onclick="addComment()">Publicar comentario</button></div>
+
+<nav class="bottom">
+<div onclick="show('feedView')"><i>🏠</i>Inicio</div>
+<div onclick="show('discover')"><i>🔎</i>Descubrir</div>
+<div onclick="show('create')"><i class="plus">+</i></div>
+<div onclick="show('messages')"><i>💬</i>Mensajes</div>
+<div onclick="show('profile')"><i>👤</i>Perfil</div>
+</nav></div>
+
+<script>
+const SAMPLE=[
+["https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4","@baile.ec","¡Este paso está viral! 🔥 #baile #ecuador #viral","🎵 sonido original - baile.ec",128400],
+["https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4","@comedia.max","Cuando por fin es viernes 😂 #comedia #humor","🎵 audio en tendencia",98200],
+["https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4","@cocina.ec","Receta rápida en 60 segundos 🍳 #cocina #receta","🎵 música viral 2026",76400],
+["https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4","@futbol.ec","¡Golazo imposible! ⚽ #futbol #ecuador","🎵 sonido original - futbol.ec",210300],
+["https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4","@musica.max","Nuevo trend, ¿te unes? 🎶 #musica #trend","🎵 trend oficial",54300]];
+let S=JSON.parse(localStorage.getItem('tokmax')||'null')||{coins:50,likes:{},saved:{},following:{},comments:{},payments:[],my:[],name:'@tokmax.ec',bio:'Creando y ganando en TokMax 🇪🇨',ad:'¡Anúnciate aquí! Llega a miles de personas en Ecuador',income:0,premium:false};
+let videos=[...S.my,...SAMPLE.map((v,i)=>({url:v[0],user:v[1],title:v[2],music:v[3],likes:v[4],id:'v'+i}))];
+let current=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('tokmax',JSON.stringify(S));sync()}
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}
+function fmt(n){return n>=1000?(n/1000).toFixed(1)+'K':n}
+function renderFeed(q=''){
+ const list=videos.filter(v=>!q||(v.user+v.title).toLowerCase().includes(q.toLowerCase().replace('#','')));
+ let h='';
+ list.forEach((v,i)=>{
+  if(i>0&&i%3===0&&!S.premium)h+=`<div class="slide ad"><div style="font-size:60px">📣</div><small>Patrocinado</small><h2>${S.ad}</h2><button style="max-width:280px" onclick="show('money')">Quiero anunciarme</button></div>`;
+  const liked=S.likes[v.id],count=v.likes+(liked?1:0),com=(S.comments[v.id]||[]).length;
+  h+=`<div class="slide" ondblclick="dblLike(event,'${v.id}')">
+  <video src="${v.url}" loop playsinline muted onclick="this.paused?this.play():this.pause()"></video>
+  <div class="info"><h3>${v.user} ${S.following[v.user]?'✓':''}</h3><p>${v.title}</p><div class="music">${v.music} 💿</div></div>
+  <div class="actions">
+   <div class="act" onclick="follow('${v.user}')"><div class="avatar">${v.user[1].toUpperCase()}</div><small>${S.following[v.user]?'✓':'+ Seguir'}</small></div>
+   <div class="act ${liked?'liked':''}" onclick="like('${v.id}')"><span>♥</span>${fmt(count)}</div>
+   <div class="act" onclick="openComments('${v.id}')"><span>💬</span>${fmt(120+com)}</div>
+   <div class="act" onclick="saveVideo('${v.id}')"><span>${S.saved[v.id]?'⭐':'🔖'}</span>Guardar</div>
+   <div class="act" onclick="shareVideo('${v.user}')"><span>↗️</span>Compartir</div>
+   <div class="act" onclick="show('money')"><span>🎁</span>Regalo</div>
+  </div></div>`});
+ $('feed').innerHTML=h||'<div class="slide ad"><h2>Sin resultados</h2></div>';
+ observe();
+}
+function observe(){const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video');if(!v)return;if(e.isIntersecting){v.muted=false;v.play().catch(()=>{v.muted=true;v.play()})}else v.pause()}),{threshold:.65});
+document.querySelectorAll('.slide').forEach(s=>io.observe(s))}
+function show(id){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+$('topTabs').style.display=id==='feedView'?'flex':'none';
+if(id!=='feedView')$(id).classList.add('on');sync()}
+function tab(el,t){document.querySelectorAll('.top b').forEach(b=>b.classList.remove('on'));el.classList.add('on');toast(t);show('feedView')}
+function like(id){S.likes[id]=!S.likes[id];save();renderFeed()}
+function dblLike(e,id){if(!S.likes[id])S.likes[id]=true;save();
+const h=document.createElement('div');h.className='heartPop';h.textContent='♥';
+h.style.left=(e.clientX-55)+'px';h.style.top=(e.clientY-55)+'px';$('app').appendChild(h);
+setTimeout(()=>{h.remove();renderFeed()},650)}
+function follow(u){S.following[u]=!S.following[u];save();renderFeed();toast(S.following[u]?'Siguiendo a '+u:'Dejaste de seguir a '+u)}
+function saveVideo(id){S.saved[id]=!S.saved[id];save();renderFeed();toast(S.saved[id]?'Guardado ⭐':'Quitado de guardados')}
+function shareVideo(u){const t='Mira este video de '+u+' en TokMax';if(navigator.share)navigator.share({title:'TokMax',text:t,url:location.href});else{navigator.clipboard&&navigator.clipboard.writeText(t+' '+location.href);toast('Enlace copiado 🔗')}}
+function openComments(id){current=id;$('comments').classList.add('on');drawComments()}
+function closeSheet(){$('comments').classList.remove('on')}
+function drawComments(){const c=S.comments[current]||[{u:'@maria.ec',t:'¡Me encanta! 🔥'},{u:'@juan.max',t:'Jajaja buenísimo 😂'}];
+$('commentList').innerHTML=c.map(x=>`<div class="comment"><b>${x.u}</b><br>${x.t}</div>`).join('')}
+function addComment(){const t=$('commentInput').value.trim();if(!t)return;
+S.comments[current]=S.comments[current]||[{u:'@maria.ec',t:'¡Me encanta! 🔥'}];
+S.comments[current].push({u:S.name,t});$('commentInput').value='';save();drawComments();renderFeed()}
+function publish(){const v={id:'m'+Date.now(),url:$('newUrl').value.trim()||SAMPLE[0][0],
+user:$('newUser').value.trim()||S.name,title:($('newTitle').value||'Mi nuevo video')+' '+$('newTags').value,
+music:'🎵 sonido original - '+($('newUser').value||S.name),likes:0};
+S.my.unshift(v);videos.unshift(v);save();renderFeed();show('feedView');$('feed').scrollTop=0;toast('¡Video publicado! 🎉')}
+function sendMsg(){const t=$('msgInput').value.trim();if(!t)return;
+$('chats').innerHTML+=`<div class="card"><b>Tú:</b> ${t}</div>`;$('msgInput').value='';
+setTimeout(()=>$('chats').innerHTML+='<div class="card"><b>@baile.ec:</b> ¡Gracias por escribir! 🙌</div>',700)}
+function saveProfile(){if($('editName').value)S.name=$('editName').value.startsWith('@')?$('editName').value:'@'+$('editName').value;
+if($('editBio').value)S.bio=$('editBio').value;save();toast('Perfil guardado ✅')}
+function pay(){const v=$('voucher').value.trim();if(!v)return toast('Escribe el número de comprobante');
+S.payments.push({type:$('payType').value,voucher:v,approved:false});$('voucher').value='';save();toast('Pago registrado, espera aprobación ⏳')}
+function gift(name,cost){if(S.coins<cost)return toast('Sin monedas, compra un paquete 🪙');
+S.coins-=cost;save();toast('Enviaste '+name+' 🎉')}
+function buy(item,price){S.payments.push({type:'Tienda: '+item+' - $'+price,voucher:'pendiente',approved:false});save();toast('Pedido registrado 🛍️ Paga y registra tu voucher')}
+function withdraw(){toast('Retiro solicitado, te contactaremos 💸')}
+function liveMsg(){$('liveChat').textContent=S.name+': ¡Saludos desde el LIVE! 🔥';$('viewers').textContent=+ $('viewers').textContent+7}
+function adminLogin(){if($('adminUser').value==='admin'&&$('adminPass').value==='admin123'){
+$('adminLogin').style.display='none';$('adminPanel').style.display='block';sync()}else toast('Datos incorrectos ❌')}
+function approve(i){const p=S.payments[i];if(p.approved)return;p.approved=true;
+const m=p.type.match(/(\d+) monedas/);if(m)S.coins+=+m[1];if(p.type.includes('Premium'))S.premium=true;
+const price=p.type.match(/\$(\d+)/);if(price)S.income+=+price[1];save();toast('Pago aprobado ✅')}
+function saveAd(){if($('adText').value)S.ad=$('adText').value;save();renderFeed();toast('Anuncio guardado 📣')}
+function sync(){$('coins').textContent=S.coins;$('profName').textContent=S.name;$('profBio').textContent=S.bio;
+$('profAvatar').textContent=S.name[1].toUpperCase();
+$('totalLikes').textContent=fmt(Object.values(S.likes).filter(Boolean).length*137+98200);
+$('earnings').textContent='$'+(S.income*.7).toFixed(2);
+$('adminIncome').textContent='$'+S.income;
+$('adminStats').textContent=S.payments.length+' pagos registrados · '+S.my.length+' videos publicados';
+$('pending').innerHTML=S.payments.map((p,i)=>`<div class="card"><b>${p.type}</b><br>Voucher: ${p.voucher}<br>${p.approved?'✅ Aprobado':`<button onclick="approve(${i})">Aprobar y acreditar</button>`}</div>`).join('')||'<p>Sin pagos todavía.</p>';
+$('myVideos').innerHTML=[...S.my,...videos.filter(v=>S.saved[v.id])].map(v=>`<div class="card"><b>${v.user}</b><br>${v.title}</div>`).join('')||'<p style="color:#888">Publica con el botón + o guarda videos.</p>'}
+$('tags').innerHTML=['#baile','#ecuador','#viral','#comedia','#cocina','#futbol','#musica'].map(t=>`<span class="tag" onclick="renderFeed('${t}');show('feedView')">${t}</span>`).join('');
+$('creators').innerHTML=SAMPLE.map(v=>`<div class="card"><b>${v[1]}</b><br><small style="color:#aaa">${v[2]}</small><button class="alt" onclick="follow('${v[1]}')">Seguir</button></div>`).join('');
+$('chats').innerHTML='<div class="card"><b>@baile.ec</b><br>¡Hola! ¿Hacemos un dúo? 🔥</div><div class="card"><b>@cocina.ec</b><br>Gracias por tu regalo 🎁</div>';
+$('packs').innerHTML=[[100,1],[550,5],[1200,10],[3000,20]].map(p=>`<div class="card" style="text-align:center"><div style="font-size:36px">🪙</div><b>${p[0]} monedas</b><p class="price">$${p[1]}</p><small>Elige abajo y paga</small></div>`).join('');
+$('gifts').innerHTML=[['Rosa 🌹',1],['Corazón ❤️',5],['León 🦁',100],['Corona 👑',500]].map(g=>`<div class="card" style="text-align:center"><b>${g[0]}</b><p>${g[1]} monedas</p><button onclick="gift('${g[0]}',${g[1]})">Enviar</button></div>`).join('');
+$('shop').innerHTML=[['Camiseta TokMax',12],['Audífonos Bluetooth',18],['Aro de luz LED',15],['Curso: Crece en redes',5]].map(p=>`<div class="card"><b>${p[0]}</b><p class="price">$${p[1]}</p><button onclick="buy('${p[0]}',${p[1]})">Comprar</button></div>`).join('');
+renderFeed();sync();
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script>window.sb=(window.SUPABASE_URL&&!window.SUPABASE_URL.includes("TU-PROYECTO"))?supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY):null;console.log("TokMax Supabase:",window.sb?"conectado":"modo local");</script></body></html>
