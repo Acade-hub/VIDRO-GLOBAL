@@ -168,18 +168,18 @@ function drawComments(){const c=S.comments[current]||[{u:'@maria.ec',t:'¡Me enc
 $('commentList').innerHTML=c.map(x=>`<div class="comment"><b>${x.u}</b><br>${x.t}</div>`).join('')}
 function addComment(){const t=$('commentInput').value.trim();if(!t)return;
 S.comments[current]=S.comments[current]||[{u:'@maria.ec',t:'¡Me encanta! 🔥'}];
-S.comments[current].push({u:S.name,t});$('commentInput').value='';save();drawComments();renderFeed()}
+S.comments[current].push({u:S.name,t});if(window.sb)sb.from('comments').insert({text:S.name+': '+t}).then(r=>console.log(r));$('commentInput').value='';save();drawComments();renderFeed()}
 function publish(){const v={id:'m'+Date.now(),url:$('newUrl').value.trim()||SAMPLE[0][0],
 user:$('newUser').value.trim()||S.name,title:($('newTitle').value||'Mi nuevo video')+' '+$('newTags').value,
 music:'🎵 sonido original - '+($('newUser').value||S.name),likes:0};
-S.my.unshift(v);videos.unshift(v);save();renderFeed();show('feedView');$('feed').scrollTop=0;toast('¡Video publicado! 🎉')}
+S.my.unshift(v);videos.unshift(v);if(window.sb)sb.from('videos').insert({url:v.url,title:v.title,hashtags:v.title}).then(r=>console.log(r));save();renderFeed();show('feedView');$('feed').scrollTop=0;toast('¡Video publicado! 🎉')}
 function sendMsg(){const t=$('msgInput').value.trim();if(!t)return;
 $('chats').innerHTML+=`<div class="card"><b>Tú:</b> ${t}</div>`;$('msgInput').value='';
 setTimeout(()=>$('chats').innerHTML+='<div class="card"><b>@baile.ec:</b> ¡Gracias por escribir! 🙌</div>',700)}
 function saveProfile(){if($('editName').value)S.name=$('editName').value.startsWith('@')?$('editName').value:'@'+$('editName').value;
 if($('editBio').value)S.bio=$('editBio').value;save();toast('Perfil guardado ✅')}
 function pay(){const v=$('voucher').value.trim();if(!v)return toast('Escribe el número de comprobante');
-S.payments.push({type:$('payType').value,voucher:v,approved:false});$('voucher').value='';save();toast('Pago registrado, espera aprobación ⏳')}
+S.payments.push({type:$('payType').value,voucher:v,approved:false});if(window.sb)sb.from('coin_purchases').insert({pack:$('payType').value,voucher:v}).then(r=>console.log(r));$('voucher').value='';save();toast('Pago registrado, espera aprobación ⏳')}
 function gift(name,cost){if(S.coins<cost)return toast('Sin monedas, compra un paquete 🪙');
 S.coins-=cost;save();toast('Enviaste '+name+' 🎉')}
 function buy(item,price){S.payments.push({type:'Tienda: '+item+' - $'+price,voucher:'pendiente',approved:false});save();toast('Pedido registrado 🛍️ Paga y registra tu voucher')}
@@ -206,4 +206,4 @@ $('packs').innerHTML=[[100,1],[550,5],[1200,10],[3000,20]].map(p=>`<div class="c
 $('gifts').innerHTML=[['Rosa 🌹',1],['Corazón ❤️',5],['León 🦁',100],['Corona 👑',500]].map(g=>`<div class="card" style="text-align:center"><b>${g[0]}</b><p>${g[1]} monedas</p><button onclick="gift('${g[0]}',${g[1]})">Enviar</button></div>`).join('');
 $('shop').innerHTML=[['Camiseta TokMax',12],['Audífonos Bluetooth',18],['Aro de luz LED',15],['Curso: Crece en redes',5]].map(p=>`<div class="card"><b>${p[0]}</b><p class="price">$${p[1]}</p><button onclick="buy('${p[0]}',${p[1]})">Comprar</button></div>`).join('');
 renderFeed();sync();
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script>window.sb=(window.SUPABASE_URL&&!window.SUPABASE_URL.includes("TU-PROYECTO"))?supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY):null;console.log("TokMax Supabase:",window.sb?"conectado":"modo local");</script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script>window.sb=(window.SUPABASE_URL&&!window.SUPABASE_URL.includes("TU-PROYECTO"))?supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY):null;console.log("TokMax Supabase:",window.sb?"conectado":"modo local");</script><script>(async()=>{try{if(!window.sb)return;const r=await sb.from('videos').select('*').order('created_at',{ascending:false}).limit(20);if(r.error){toast('Supabase: falta correr supabase.sql');return}toast('✅ Supabase conectado');if(r.data&&r.data.length){r.data.forEach(v=>videos.unshift({id:v.id,url:v.url||videos[0].url,user:'@tokmax.ec',title:(v.title||'Video TokMax'),music:'🎵 sonido original',likes:v.likes_count||0}));renderFeed();}}catch(e){console.warn(e)}})();</script></body></html>
